@@ -45,16 +45,19 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -e
-          WORKDIR="/root/rrbuild-26.12.0"
-          cd "$WORKDIR"
-          gh release create 26.12.0 --target main \
-            --title "RR 26.12.0" \
-            --notes "Fresh custom build based on official 26.9.0 base image. Bundled: i915 6.18.56 LTS 261028.0 (16 platforms, per-platform modules + full 16-bundle merged firmware, i915 modules enabled in modulelist), hdddb v3.7.140. Fixes the i915 driver-incomplete bug of 26.11.0." \
-            --latest || true
-          gh release upload 26.12.0 \
-            "rr-26.12.0.img.zip" "sha256sum-26.12.0.txt" \
-            --repo nanxi9899/rr --clobber
-          echo "===== RELEASE PUBLISHED ====="
+          # 产物由 sudo 编译，位于 /root 下，需要 sudo 访问；-E 透传 GH_TOKEN
+          sudo -E bash -c '
+            set -e
+            cd /root/rrbuild-26.12.0
+            gh release create 26.12.0 --target main \
+              --title "RR 26.12.0" \
+              --notes "Fresh custom build based on official 26.9.0 base image. Bundled: i915 6.18.56 LTS 261028.0 (16 platforms, per-platform modules + full 16-bundle merged firmware, i915 modules enabled in modulelist), hdddb v3.7.140. Fixes the i915 driver-incomplete bug of 26.11.0." \
+              --latest || true
+            gh release upload 26.12.0 \
+              "rr-26.12.0.img.zip" "sha256sum-26.12.0.txt" \
+              --repo nanxi9899/rr --clobber
+            echo "===== RELEASE PUBLISHED ====="
+          '
 
       - name: Upload build log artifact
         if: always()
