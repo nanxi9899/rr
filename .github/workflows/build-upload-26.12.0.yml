@@ -43,21 +43,36 @@ jobs:
       - name: Publish release 26.12.0
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: nanxi9899/rr
         run: |
           set -e
-          # 产物由 sudo 编译，位于 /root 下，需要 sudo 访问；-E 透传 GH_TOKEN
-          sudo -E bash -c '
-            set -e
-            cd /root/rrbuild-26.12.0
-            gh release create 26.12.0 --target main \
-              --title "RR 26.12.0" \
-              --notes "Fresh custom build based on official 26.9.0 base image. Bundled: i915 6.18.56 LTS 261028.0 (16 platforms, per-platform modules + full 16-bundle merged firmware, i915 modules enabled in modulelist), hdddb v3.7.140. Fixes the i915 driver-incomplete bug of 26.11.0." \
-              --latest || true
-            gh release upload 26.12.0 \
-              "rr-26.12.0.img.zip" "sha256sum-26.12.0.txt" \
-              --repo nanxi9899/rr --clobber
-            echo "===== RELEASE PUBLISHED ====="
-          '
+          echo "===== locate build artifacts ====="
+          ls -lh /root/rrbuild-26.12.0/ || true
+          # 产物由 sudo 编译在 /root 下；拷回 runner 工作目录并改属主，
+          # 之后用普通用户 + GH_TOKEN 发布，避免 sudo -E 不透传 token 的问题
+          sudo cp /root/rrbuild-26.12.0/rr-26.12.0.img.zip .
+          sudo cp /root/rrbuild-26.12.0/sha256sum-26.12.0.txt .
+          sudo chown "$(id -u):$(id -g)" rr-26.12.0.img.zip sha256sum-26.12.0.txt
+          ls -lh rr-26.12.0.img.zip sha256sum-26.12.0.txt
+
+          echo "===== gh auth status ====="
+          gh auth status || true
+
+          # 若存在残留 release/tag 先清理，保证 create 一次成功
+          if gh release view 26.12.0 >/dev/null 2>&1; then
+            echo "existing release found, deleting..."
+            gh release delete 26.12.0 --yes || true
+            git push origin --delete 26.12.0 || true
+          fi
+
+          echo "===== create release with assets ====="
+          gh release create 26.12.0 \
+            rr-26.12.0.img.zip sha256sum-26.12.0.txt \
+            --target main \
+            --title "RR 26.12.0" \
+            --notes "Fresh custom build based on official 26.9.0 base image. Bundled: i915 6.18.56 LTS 261028.0 (16 platforms, per-platform modules + full 16-bundle merged firmware, i915 modules enabled in modulelist), hdddb v3.7.140. Fixes the i915 driver-incomplete bug of 26.11.0." \
+            --latest
+          echo "===== RELEASE PUBLISHED ====="
 
       - name: Upload build log artifact
         if: always()
