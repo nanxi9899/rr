@@ -1,0 +1,76 @@
+name: Fork all target repos
+on:
+  push:
+    branches: [main]
+    paths:
+      - "fork-trigger.txt"
+
+permissions:
+  contents: write
+
+jobs:
+  dofork:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fork repositories via GITHUB_TOKEN
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          REPOS=(
+    "RROrg/rr"
+    "RROrg/rr-build"
+    "RROrg/rr-addons"
+    "RROrg/qr-build"
+    "RROrg/public"
+    "RROrg/dsm_linux"
+    "RROrg/.github"
+    "RROrg/RRManager"
+    "RROrg/intel-gpu-i915-backports"
+    "RROrg/ar-build"
+    "RROrg/rr-tools"
+    "RROrg/syno-driver"
+    "RROrg/syno-apps"
+    "RROrg/fn-apps"
+    "RROrg/syno-modules"
+    "wjz304/arpl-zh_CN"
+    "wjz304/arpl-zh_CN-action"
+    "wjz304/cjktty-patches"
+    "wjz304/edgetunnel"
+    "wjz304/Hackintosh-EFI-Lenovo-Yoga-910-13IKB"
+    "wjz304/Hackintosh-EFI-MSI-Z490i-Unify"
+    "wjz304/hosthub"
+    "wjz304/hosts"
+    "wjz304/MagiskOnWSA"
+    "wjz304/MagiskOnWSABuild"
+    "wjz304/MailPlus-Server"
+    "wjz304/mlnx-ofed-kernel"
+    "wjz304/OpenCore_NO_ACPI_Build"
+    "wjz304/OpenCore_Patch_Build"
+    "wjz304/openwrt-packages"
+    "wjz304/OpenWrt_Build"
+    "wjz304/qemu"
+    "wjz304/Surveillance-Station"
+    "wjz304/vmm_no_limit"
+    "wjz304/wjz304"
+    "wjz304/wjz304.github.io"
+    "wjz304/WSL2-Linux-Kernel_Build"
+          )
+          : > fork-result.txt
+          echo "total=${#REPOS[@]}" >> fork-result.txt
+          for r in "${REPOS[@]}"; do
+            code=$(curl -s -o /tmp/fo -w "%{http_code}" -X POST \
+              -H "Authorization: Bearer $GH_TOKEN" \
+              -H "Accept: application/vnd.github+json" \
+              "https://api.github.com/repos/$r/forks")
+            msg=$(python3 -c "import json;print(json.load(open('/tmp/fo')).get('message','ok'))" 2>/dev/null || echo "?")
+            echo "$r | HTTP $code | $msg" | tee -a fork-result.txt
+            sleep 1
+          done
+      - name: Save result
+        run: |
+          git config user.name "fork-bot"
+          git config user.email "fork-bot@users.noreply.github.com"
+          git add fork-result.txt
+          git commit -m "fork result [skip ci]" || echo "nothing to commit"
+          git push
